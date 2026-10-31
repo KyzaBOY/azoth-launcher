@@ -133,6 +133,7 @@ func TestLaunchSelfTestRealExe(t *testing.T) {
 		GatewayAddr: "127.0.0.1:5999",
 		PingHost:    "127.0.0.1",
 		Persona:     "selftest",
+		RegionName:  "Azoth Bug Hunting", // o build dos Bug Hunters leva os dois patches (chat + nome da região)
 		SelfTest:    true,
 		Log:         func(s string) { log = append(log, s); t.Log(s) },
 	})
@@ -141,6 +142,9 @@ func TestLaunchSelfTestRealExe(t *testing.T) {
 	}
 	if !res.ChatPatched {
 		t.Fatalf("ChatPatched = false (res %+v)", res)
+	}
+	if res.RegionName != "Azoth Bug Hunting" {
+		t.Fatalf("RegionName = %q, queria o do build (res %+v)", res.RegionName, res)
 	}
 	all := strings.Join(log, "\n")
 	orig, patched := Hex(ChatPatch.Orig), Hex(ChatPatch.New)
