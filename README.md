@@ -33,10 +33,11 @@ All four are written into the running game process only. No file on disk is chan
 | 2 | **Menu ping over ICMP.** One pointer in the region pinger's table is switched from the string `https` to the string `icmp`. | The menu pinger normally speaks HTTPS to an Amazon endpoint and would show 9999 ms. |
 | 3 | **Ping host.** The place where the pinger reads its target host now reads a string the launcher wrote, which is the Azoth server's host. | So the menu ping measures the Azoth server instead of an Amazon host name. No `hosts` file edit is needed. |
 | 4 | **Persona.** The place where the client reads its login name now reads a string the launcher wrote, which is your Discord ticket. | The Azoth server learns who you are from the ticket instead of your Windows user name. |
+| 6 | **Typed chat.** One byte in the game's code: the default of the setting `javelin.social.enable-vpc-restrictions` goes from true to false. The launcher checks the 29 bytes around it first. | With the default, the game asks a privacy service at `127.0.0.1:5999` for the player's chat settings. Nobody answers there, so the text-chat lock never opens and only emotes get out. |
 
 Patches 3 and 4 write their strings into unused space at the end of the game's `.rdata` section, and only after checking that the space is empty. Patch 4 also turns two conditional jumps into no-ops, so the login code always reaches the spot that reads the ticket (otherwise it stops early with your Windows user name).
 
-Every patch site, with its original and new bytes, is in `internal/client/client.go` and `internal/client/redirect.go`.
+Every patch site, with its original and new bytes, is in `internal/client/client.go`, `internal/client/redirect.go` and `internal/client/chat.go`.
 
 ## Security notes
 

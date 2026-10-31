@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -131,6 +132,13 @@ func Launch(opts LaunchOptions) (*LaunchResult, error) {
 		return kill(fmt.Errorf("[dtls] %w: %s (expected %s or %s)", errUnexpectedBytes, res.BytesBefore, Hex(OrigBytes[:]), Hex(PatchedBytes[:])))
 	}
 
+	// ---- patch #6: typed chat (.text) ---------------------------------------
+	written, err := applyCodePatch(pi.Process, base, "chat", ChatPatch, logf)
+	if err != nil {
+		return kill(err)
+	}
+	res.ChatPatched, res.ChatPatchedInMem = true, written
+
 	// ---- patch #2: region pinger over ICMP (.rdata) ------------------------
 	if err := applyPingPatch(pi.Process, base, res, logf); err != nil {
 		return kill(err)
@@ -152,6 +160,14 @@ func Launch(opts LaunchOptions) (*LaunchResult, error) {
 		res.PersonaPatched = true
 	} else {
 		logf("[persona] not logged in: the client uses the Windows user name as persona")
+	}
+
+	if opts.SelfTest {
+		// Self-test: every patch was applied and read back; the process dies without running an instruction.
+		_ = windows.TerminateProcess(pi.Process, 0)
+		_, _ = windows.WaitForSingleObject(pi.Process, 5000)
+		logf("self-test: process %d terminated (TerminateProcess), the game never ran", pi.ProcessId)
+		return res, nil
 	}
 
 	if _, err := windows.ResumeThread(pi.Thread); err != nil {
@@ -221,6 +237,39 @@ func applyPingPatch(proc windows.Handle, base uintptr, res *LaunchResult, logf f
 	default:
 		return fmt.Errorf("[ping] %w: %s (expected 0x%X/0x%X = https or 0x%X/0x%X = icmp)", errUnexpectedBytes, res.PingBefore, httpsReloc, httpsPref, icmpReloc, icmpPref)
 	}
+}
+
+// applyCodePatch swaps fixed bytes in the code: it checks the whole span (Orig), writes New and reads it back. A span
+// that already equals New (a copy patched on disk) carries on without writing; anything else aborts without writing.
+func applyCodePatch(proc windows.Handle, base uintptr, name string, p CodePatch, logf func(string, ...any)) (bool, error) {
+	if len(p.Orig) == 0 || len(p.New) != len(p.Orig) {
+		return false, fmt.Errorf("[%s] bad patch definition", name)
+	}
+	addr := base + uintptr(p.RVA)
+	cur := make([]byte, len(p.Orig))
+	if err := readMem(proc, addr, cur); err != nil {
+		return false, fmt.Errorf("[%s] read code at 0x%X: %w", name, addr, err)
+	}
+	logf("[%s] code at base+0x%X (0x%X): %s", name, p.RVA, addr, Hex(cur))
+	switch {
+	case bytes.Equal(cur, p.New):
+		logf("[%s] already patched (copy patched on disk): nothing to write", name)
+		return false, nil
+	case !bytes.Equal(cur, p.Orig):
+		return false, fmt.Errorf("[%s] %w: %s (expected %s)", name, errUnexpectedBytes, Hex(cur), Hex(p.Orig))
+	}
+	if err := writeMem(proc, addr, p.New, windows.PAGE_EXECUTE_READWRITE, true); err != nil {
+		return false, fmt.Errorf("[%s] in-memory patch: %w", name, err)
+	}
+	after := make([]byte, len(p.New))
+	if err := readMem(proc, addr, after); err != nil {
+		return false, fmt.Errorf("[%s] re-read patch: %w", name, err)
+	}
+	if !bytes.Equal(after, p.New) {
+		return false, fmt.Errorf("[%s] %w: read %s", name, errPatchNotConfirmed, Hex(after))
+	}
+	logf("[%s] re-read confirmed: %s", name, Hex(after))
+	return true, nil
 }
 
 // imageBase reads the process PEB (NtQueryInformationProcess ->
