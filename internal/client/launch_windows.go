@@ -170,6 +170,14 @@ func Launch(opts LaunchOptions) (*LaunchResult, error) {
 		res.RegionName = opts.RegionName
 	}
 
+	// ---- patch #7: CMS endpoint = where the menu's news come from (.rdata) --
+	if opts.CMSEndpoint != "" {
+		if err := applyCMSEndpoint(pi.Process, base, opts.CMSEndpoint, logf); err != nil {
+			return kill(err)
+		}
+		res.CMSEndpoint = opts.CMSEndpoint
+	}
+
 	if opts.SelfTest {
 		// Self-test: every patch was applied and read back; the process dies without running an instruction.
 		_ = windows.TerminateProcess(pi.Process, 0)

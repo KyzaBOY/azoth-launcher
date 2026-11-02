@@ -134,8 +134,9 @@ func TestLaunchSelfTestRealExe(t *testing.T) {
 		PingHost:    "127.0.0.1",
 		Persona:     "selftest",
 		RegionName:  "Azoth Bug Hunting", // o build dos Bug Hunters leva os dois patches (chat + nome da região)
+		CMSEndpoint: "https://projectazoth.com/azoth-cms/v1", // patch #7: a notícia do menu vem do nosso servidor
 		SelfTest:    true,
-		Log:         func(s string) { log = append(log, s); t.Log(s) },
+		Log:        func(s string) { log = append(log, s); t.Log(s) },
 	})
 	if err != nil {
 		t.Fatalf("Launch: %v", err)
@@ -145,6 +146,9 @@ func TestLaunchSelfTestRealExe(t *testing.T) {
 	}
 	if res.RegionName != "Azoth Bug Hunting" {
 		t.Fatalf("RegionName = %q, queria o do build (res %+v)", res.RegionName, res)
+	}
+	if res.CMSEndpoint != "https://projectazoth.com/azoth-cms/v1" {
+		t.Fatalf("CMSEndpoint = %q (res %+v)", res.CMSEndpoint, res)
 	}
 	all := strings.Join(log, "\n")
 	orig, patched := Hex(ChatPatch.Orig), Hex(ChatPatch.New)

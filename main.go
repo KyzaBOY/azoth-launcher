@@ -33,6 +33,12 @@ var (
 	// regionName replaces "Local Host" in the game menu (up to 40 bytes;
 	// "" keeps the original). Override with -X main.regionName=...
 	regionName = "NA"
+	// cmsEndpoint is where the game menu gets its news (patch #7): exactly 37
+	// bytes, https, no trailing slash (the game adds it). "" keeps the Amazon
+	// CloudFront endpoint (the menu then shows no news). Override with
+	// -X main.cmsEndpoint=... The server side is central/deploy/cms in the
+	// Azoth repo.
+	cmsEndpoint = "https://projectazoth.com/azoth-cms/v1"
 	// loginMode is how the player signs in. "discord" (the default) is the
 	// official flow: Discord login, and the Play ticket from the account
 	// server becomes the persona. "user" is for test servers whose gateway

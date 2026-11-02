@@ -367,6 +367,7 @@ func (a *App) play() (notice string, err error) {
 		PingHost:    gw.host,
 		Persona:     persona,
 		RegionName:  regionName,
+		CMSEndpoint: cmsEndpoint,
 	})
 	if err != nil { // the launch already killed the process if a patch failed
 		return "", startError(err)
